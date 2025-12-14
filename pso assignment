@@ -1,0 +1,76 @@
+import numpy as np
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.datasets import load_breast_cancer
+from sklearn.metrics import accuracy_score
+
+
+NUM_PARTICLES = 3
+NUM_FEATURES = 5
+MAX_ITER = 10
+w = 0.7
+c1 = 2
+c2 = 2
+r1 = 0.5
+r2 = 0.3
+
+
+X, y = load_breast_cancer(return_X_y=True)
+X = X[:, :NUM_FEATURES]  # use only 5 features
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# FITNESS
+def fitness(position):
+    selected_features = np.where(position == 1)[0]
+
+    if len(selected_features) == 0:
+        return 0
+
+    model = DecisionTreeClassifier(random_state=42)
+    model.fit(X_train[:, selected_features], y_train)
+
+    preds = model.predict(X_test[:, selected_features])
+    return accuracy_score(y_test, preds)
+
+
+# INITIALIZATION
+particles = np.random.randint(0, 2, (NUM_PARTICLES, NUM_FEATURES))
+velocities = np.random.uniform(-1, 1, (NUM_PARTICLES, NUM_FEATURES))
+
+pbest_positions = particles.copy()
+pbest_scores = np.array([fitness(p) for p in particles])
+
+gbest_index = np.argmax(pbest_scores)
+gbest_position = pbest_positions[gbest_index].copy()
+gbest_score = pbest_scores[gbest_index]
+
+
+for iteration in range(MAX_ITER):
+    for i in range(NUM_PARTICLES):
+        velocities[i] = (
+            w * velocities[i]
+            + c1 * r1 * (pbest_positions[i] - particles[i])
+            + c2 * r2 * (gbest_position - particles[i])
+        )
+
+        sigmoid = 1 / (1 + np.exp(-velocities[i]))
+        particles[i] = np.where(sigmoid > np.random.rand(NUM_FEATURES), 1, 0)
+
+        score = fitness(particles[i])
+
+        if score > pbest_scores[i]:
+            pbest_scores[i] = score
+            pbest_positions[i] = particles[i].copy()
+
+            if score > gbest_score:
+                gbest_score = score
+                gbest_position = particles[i].copy()
+
+    print(f"Iteration {iteration+1} | Best Accuracy: {gbest_score:.4f}")
+
+
+print("\nFinal Selected Features:", gbest_position)
+print("Final Accuracy:", gbest_score)
